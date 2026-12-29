@@ -1,0 +1,11 @@
+#!/data/data/com.termux/files/usr/bin/sh
+export HOME="${HOME:-/data/data/com.termux/files/home}"
+export PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+export PATH="$HOME/.local/bin:$PREFIX/bin:$PATH"
+if [ -f "$HOME/.config/openclaw-termux-tls-proxy/env" ]; then
+  set -a
+  . "$HOME/.config/openclaw-termux-tls-proxy/env"
+  set +a
+fi
+exec 2>&1
+exec "$HOME/.local/bin/openclaw-termux-tls-proxy"

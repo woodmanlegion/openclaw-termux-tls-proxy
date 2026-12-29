@@ -1,0 +1,5 @@
+#!/data/data/com.termux/files/usr/bin/sh
+pwd=${PWD%/*}
+service=${pwd##*/}
+mkdir -p "${LOGDIR:-${PREFIX:-/data/data/com.termux/files/usr}/var/log}/sv/$service"
+exec svlogd -tt "${LOGDIR:-${PREFIX:-/data/data/com.termux/files/usr}/var/log}/sv/$service"

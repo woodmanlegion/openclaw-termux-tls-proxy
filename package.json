@@ -1,0 +1,29 @@
+{
+  "name": "openclaw-termux-tls-proxy",
+  "version": "0.1.0",
+  "description": "Minimal zero-dependency HTTPS/WSS TLS reverse proxy for OpenClaw on non-root Termux",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "openclaw-termux-tls-proxy": "./bin/openclaw-termux-tls-proxy"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "runit/",
+    "install.sh",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node ./bin/openclaw-termux-tls-proxy",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/woodmanlegion/openclaw-termux-tls-proxy.git"
+  }
+}

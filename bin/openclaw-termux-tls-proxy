@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+import { createTlsProxyServer, ensureCert, getCertFingerprint, parseArgs } from "../src/proxy.mjs";
+
+const USAGE = `openclaw-termux-tls-proxy — HTTPS/WSS TLS terminator for OpenClaw on Termux
+
+Usage:
+  openclaw-termux-tls-proxy [options]
+
+Options:
+  --bind <ip>             Listen address (default: 0.0.0.0, env: TLS_PROXY_BIND)
+  --port <port>           Listen port (default: 18797, env: TLS_PROXY_PORT)
+  --upstream-host <host>  Upstream host (default: 127.0.0.1, env: TLS_PROXY_UPSTREAM_HOST)
+  --upstream-port <port>  Upstream port (default: 18789, env: TLS_PROXY_UPSTREAM_PORT)
+  --cert <path>           TLS cert PEM path (default: ~/.config/openclaw-termux-tls-proxy/cert.pem)
+  --key <path>            TLS key PEM path (default: ~/.config/openclaw-termux-tls-proxy/key.pem)
+  --san <list>            Comma-separated SAN hosts/IPs (env: TLS_PROXY_SAN)
+  --cn <name>             Certificate Common Name (default: first SAN entry)
+  --days <n>              Self-signed cert validity days (default: 825)
+  --gen-cert              Generate cert/key if missing, print fingerprint, and exit
+  --force-cert            Regenerate cert/key even if already present
+  --fingerprint           Print existing cert SHA-256 fingerprint and exit
+  -h, --help              Show this help
+`;
+
+function main() {
+  const cfg = parseArgs(process.argv.slice(2));
+  if (cfg.help) {
+    process.stdout.write(USAGE);
+    return;
+  }
+
+  if (cfg.fingerprintOnly) {
+    const info = getCertFingerprint(cfg.certPath);
+    process.stdout.write(`${info.sha256}\n`);
+    return;
+  }
+
+  const certResult = ensureCert({
+    certPath: cfg.certPath,
+    keyPath: cfg.keyPath,
+    san: cfg.san,
+    commonName: cfg.commonName,
+    days: cfg.days,
+    force: cfg.forceCert,
+  });
+
+  const info = getCertFingerprint(cfg.certPath);
+  if (certResult.generated) {
+    process.stdout.write(`[tls-proxy] generated self-signed cert: ${cfg.certPath} (SAN: ${certResult.sanList})\n`);
+  }
+  process.stdout.write(`[tls-proxy] sha256: ${info.sha256}\n`);
+
+  if (cfg.genCertOnly) {
+    return;
+  }
+
+  const server = createTlsProxyServer({
+    certPath: cfg.certPath,
+    keyPath: cfg.keyPath,
+    upstreamHost: cfg.upstreamHost,
+    upstreamPort: cfg.upstreamPort,
+    onError: (kind, err) => {
+      process.stderr.write(`[tls-proxy] ${kind} upstream error: ${err.message}\n`);
+    },
+  });
+
+  server.listen(cfg.port, cfg.bind, () => {
+    process.stdout.write(
+      `[tls-proxy] listening on https://${cfg.bind}:${cfg.port} -> http://${cfg.upstreamHost}:${cfg.upstreamPort}\n`
+    );
+  });
+
+  const shutdown = (sig) => {
+    process.stdout.write(`[tls-proxy] received ${sig}, shutting down\n`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 2000).unref();
+  };
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+}
+
+try {
+  main();
+} catch (err) {
+  process.stderr.write(`[tls-proxy] error: ${err.message}\n`);
+  process.exit(1);
+}
